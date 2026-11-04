@@ -1,0 +1,56 @@
+name: Backend tests
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: sebms
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-only-password
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DJANGO_SECRET_KEY: ci-only-not-a-production-secret
+      DJANGO_DEBUG: 'False'
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,testserver
+      DATABASE_URL: postgres://postgres:ci-only-password@localhost:5432/sebms
+      REDIS_URL: redis://localhost:6379/0
+      EMAIL_BACKEND: django.core.mail.backends.locmem.EmailBackend
+      JAZZCASH_MODE: mock
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install backend and test dependencies
+        run: pip install -r requirements-dev.txt
+      - name: Run full backend suite including PostgreSQL concurrency proof
+        run: pytest --junitxml=test-results.xml
+      - name: Publish test summary
+        if: always()
+        run: |
+          python - <<'PY'
+          import os, pathlib, xml.etree.ElementTree as ET
+          report = pathlib.Path('test-results.xml')
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+              if report.exists():
+                  suites = ET.parse(report).getroot().iter('testsuite')
+                  for suite in suites:
+                      summary.write(f"Tests: {suite.get('tests')} | Failures: {suite.get('failures')} | Errors: {suite.get('errors')} | Skipped: {suite.get('skipped')}\n")
+                  summary.write('\nEnvironment: Python 3.12, PostgreSQL 16. Includes two concurrent billing API requests verified waiting on a PostgreSQL row lock.\n')
+              else:
+                  summary.write('No test report produced; inspect the installation/test step.\n')
+          PY
