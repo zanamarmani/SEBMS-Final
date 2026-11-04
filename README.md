@@ -1,5 +1,7 @@
 # Smart Electricity Billing & Management System
 
+[![Backend tests](https://github.com/zanamarmani/SEBMS-Final/actions/workflows/backend-tests.yml/badge.svg?branch=master)](https://github.com/zanamarmani/SEBMS-Final/actions/workflows/backend-tests.yml)
+
 A Django REST backend and Next.js frontend for electricity billing and operational workflows. The project separates consumer, meter-reading, office-staff, billing, payment, and user-management responsibilities into application modules.
 
 ## Features
@@ -142,3 +144,16 @@ See `pytest.ini` and `tests/` for test configuration and coverage areas. Test re
 ## Project scope
 
 This repository demonstrates electricity-billing application design, role-specific APIs, background processing, and frontend integration. A tracked SQLite database is not required as a substitute for configuring a clean local database. Use synthetic development data and environment-specific configuration.
+
+## Reproducible concurrency result
+
+The PostgreSQL-only test `tests/test_billing_concurrency.py` locks a meter row, starts two authenticated billing API requests on separate database connections, verifies both requests are waiting on a PostgreSQL lock, and then releases it. Both requests must return 200; together they create exactly one meter/month bill with 200 units and a Decimal amount of 700.00 using synthetic tariff data. This verifies this specific concurrent generation scenario, not arbitrary distributed failures.
+
+CI environment: Python 3.12, PostgreSQL 16 on Ubuntu; Celery eager mode and mock payment configuration. Run after configuring the local PostgreSQL environment described above:
+
+```bash
+pytest tests/test_billing_concurrency.py -v
+pytest
+```
+
+SQLite skips the concurrency test and is not accepted as row-lock evidence. The Actions workflow runs the full suite on PostgreSQL and publishes test totals in its summary.

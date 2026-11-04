@@ -167,11 +167,15 @@
             "content": {
               "application/json": {
                 "example": {
-                  "status": "COMPLETED",
-                  "processed": 2,
-                  "bills_created": 1,
-                  "bills_updated": 0,
-                  "skipped": 0
+                  "success": true,
+                  "data": {
+                    "status": "COMPLETED",
+                    "processed": 2,
+                    "bills_created": 1,
+                    "bills_updated": 0,
+                    "skipped": 0
+                  },
+                  "error": null
                 }
               }
             }
