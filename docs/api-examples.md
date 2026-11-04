@@ -13,7 +13,7 @@ curl -X POST http://127.0.0.1:8000/api/v1/auth/login/ \
 Successful response (200):
 
 ```json
-{"refresh":"<refresh-token>","access":"<access-token>"}
+{"success":true,"data":{"refresh":"<refresh-token>","access":"<access-token>"},"error":null}
 ```
 
 Use `Authorization: Bearer <access-token>` for protected requests. `POST /api/v1/auth/refresh/` accepts `{"refresh":"<refresh-token>"}`; token rotation is enabled, so store the newly returned refresh token. Logout uses `POST /api/v1/auth/logout/` with the refresh token.
@@ -28,7 +28,7 @@ curl http://127.0.0.1:8000/api/v1/auth/me/ \
 Synthetic response (200):
 
 ```json
-{"id":1,"email":"staff@example.test","role":"office_staff","is_active":true,"is_superuser":false}
+{"success":true,"data":{"id":1,"email":"staff@example.test","role":"office_staff","is_active":true,"is_superuser":false},"error":null}
 ```
 
 ## Generate bills
@@ -43,7 +43,7 @@ No request body is required. Office staff, SDO or superuser access is required. 
 Synthetic response (200):
 
 ```json
-{"status":"COMPLETED","processed":2,"bills_created":1,"bills_updated":0,"skipped":0}
+{"success":true,"data":{"status":"COMPLETED","processed":2,"bills_created":1,"bills_updated":0,"skipped":0},"error":null}
 ```
 
 Counters depend on unprocessed readings and existing bills. Additional readings can update an unpaid monthly bill; paid bills and invalid readings are skipped.
@@ -55,7 +55,7 @@ curl 'http://127.0.0.1:8000/api/v1/bills/?paid=false&page_size=20' \
   -H 'Authorization: Bearer YOUR_ACCESS_TOKEN'
 ```
 
-Cursor-paginated response contains `next`, `previous`, and `results`. Consumers only see bills for their own meters. Filters include `paid`, `meter` and `billmonth`.
+Success payloads use `{"success":true,"data":...,"error":null}`. The cursor-paginated `data` contains `next`, `previous`, and `results`. Consumers only see bills for their own meters. Filters include `paid`, `meter` and `billmonth`.
 
 ## Error responses
 

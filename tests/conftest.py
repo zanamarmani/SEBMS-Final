@@ -28,8 +28,16 @@ def _eager_celery():
 
 
 @pytest.fixture(autouse=True)
-def _no_throttling(settings):
+def _no_throttling(settings, monkeypatch):
     """Disable API throttling inside the test suite (locmem cache is shared)."""
+    from django.core.cache import cache
+    from rest_framework.throttling import SimpleRateThrottle
+
+    cache.clear()
+    # DRF caches rates on the throttle class at import time.
+    monkeypatch.setattr(SimpleRateThrottle, "THROTTLE_RATES", {
+        "anon": "100000/day", "user": "100000/day", "auth": "100000/day",
+    })
     settings.REST_FRAMEWORK = {
         **settings.REST_FRAMEWORK,
         "DEFAULT_THROTTLE_RATES": {
