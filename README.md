@@ -46,7 +46,7 @@ The frontend calls the Django REST API. Django application modules handle valida
 - The billing service defines four usage bands: the first 100 units, the next 100, the next 100, and remaining units.
 - The calculation includes a 15-day due period and a 10% late fee.
 - Monthly generation uses background tasks with retry and execution-time limits.
-- Transactional bulk creation and meter/month uniqueness support consistent bill generation.
+- Transactional generation, per-meter row locks, and meter/month uniqueness support consistent bill generation.
 
 These describe implementation rules, not measured production performance.
 
@@ -62,14 +62,14 @@ The API is mounted under `/api/v1/`.
 | GET | `/api/v1/auth/me/` | Read the authenticated user |
 | POST | `/api/v1/bills/generate/` | Request bill generation; office-staff permission required |
 
-Additional route groups cover users, consumers, meter readers, bills, payments, office staff, and SDO operations. Refer to `SEBMS/urls.py` and the application URL files for the complete route inventory and exact request contracts.
+Additional route groups cover users, consumers, meter readers, bills, payments, office staff, and SDO operations. See [copy-paste requests and sample error responses](docs/api-examples.md) and the [OpenAPI subset](docs/openapi.json) for five documented endpoints. This is a source-reviewed subset, not complete route coverage. `SEBMS/urls.py` and application URL files remain the full route inventory.
 
 ## Local development
 
 ### Prerequisites
 
-- Python compatible with `requirements.txt`
-- Node.js/npm compatible with `frontend/package.json`
+- Python 3.12 (Render configuration pins 3.12.10); install versions from `requirements.txt`
+- Node.js 22 LTS is the suggested local baseline; this README does not claim a newly verified frontend build. Dependencies remain defined by `frontend/package.json` and its lockfile.
 - PostgreSQL and Redis configured for your local environment
 
 ### Backend
@@ -104,13 +104,25 @@ python manage.py createsuperuser
 python manage.py runserver
 ```
 
-Monthly background processing also requires a Celery worker configured for this Django project. Check the Celery configuration under `SEBMS/` before choosing worker and scheduling commands.
+Start a worker in a second terminal, with the same virtual environment and `.env`:
+
+```bash
+celery -A SEBMS worker --loglevel=info
+```
+
+On Windows, use `celery -A SEBMS worker --pool=solo --loglevel=info` for local development. Submit the shared monthly-generation task explicitly:
+
+```bash
+celery -A SEBMS call bill.tasks.generate_monthly_bills
+```
+
+`celery -A SEBMS beat --loglevel=info` starts the scheduler if you configure a schedule. Running beat by itself does not create a monthly schedule. The current `/bills/generate/` API runs the generation service synchronously and returns counters, not a background job ID.
 
 ### Frontend
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
